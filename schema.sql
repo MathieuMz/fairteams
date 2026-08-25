@@ -1,7 +1,10 @@
 -- Schéma Supabase pour FairTeams
 -- Toutes les tables sont dans le schéma PostgreSQL "fairteams" (configuré dans apps/api/src/lib/supabase.ts).
--- Un seul utilisateur pour l'instant : pas de RLS strict, juste des policies permissives.
--- Si un jour plusieurs organisateurs partagent l'accès, ajouter l'auth Supabase et scoper les policies par user_id.
+-- Seule l'API parle à Supabase, avec la clé service-role, qui bypass toujours RLS.
+-- Il n'y a donc aucune policy : RLS est activé pour satisfaire l'advisor Supabase
+-- (deny-by-default pour anon/authenticated) mais n'a aucun effet sur l'API elle-même.
+-- Si un jour plusieurs organisateurs partagent l'accès via un client anon/authenticated,
+-- ajouter l'auth Supabase et des policies scopées par user_id à ce moment-là.
 
 -- Migration depuis l'ancienne version (à appliquer dans l'éditeur SQL Supabase) :
 --   ALTER TABLE fairteams.competitions DROP COLUMN IF EXISTS level_min;
@@ -12,6 +15,22 @@
 --   ALTER TABLE fairteams.competitions ADD COLUMN IF NOT EXISTS weights jsonb NOT NULL DEFAULT '{"beginner":5,"level":5,"friends":5}';
 --   ALTER TABLE fairteams.competitions DROP COLUMN IF EXISTS priority;
 --   DROP TABLE IF EXISTS fairteams.snapshots; -- feature retirée au profit de l'export CSV
+--
+-- Fix advisor "RLS Disabled in Public" / "RLS Policy Always True" (à appliquer une fois,
+-- dans l'éditeur SQL Supabase — couvre les deux schémas possibles selon SUPABASE_SCHEMA) :
+--   do $$
+--   declare
+--     s text; t text;
+--   begin
+--     foreach s in array array['public', 'fairteams'] loop
+--       foreach t in array array['competitions', 'players', 'constraints'] loop
+--         if to_regclass(format('%I.%I', s, t)) is not null then
+--           execute format('alter table %I.%I enable row level security', s, t);
+--           execute format('drop policy if exists %I on %I.%I', 'allow all - ' || t, s, t);
+--         end if;
+--       end loop;
+--     end loop;
+--   end $$;
 
 create schema if not exists fairteams;
 set search_path = fairteams;
@@ -54,11 +73,8 @@ create table constraints (
 create index on players (competition_id);
 create index on constraints (competition_id);
 
--- Policies permissives (pas d'auth pour l'instant) — à resserrer si l'app devient multi-utilisateur
+-- RLS activé, sans policy : deny-by-default pour anon/authenticated (satisfait l'advisor
+-- Supabase), sans effet sur l'API qui utilise la clé service-role (bypass RLS).
 alter table competitions enable row level security;
 alter table players enable row level security;
 alter table constraints enable row level security;
-
-create policy "allow all - competitions" on competitions for all using (true) with check (true);
-create policy "allow all - players" on players for all using (true) with check (true);
-create policy "allow all - constraints" on constraints for all using (true) with check (true);
