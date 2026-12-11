@@ -123,7 +123,7 @@ export default function CompetitionApp({ slug, initialData }: Props) {
           className="flex-shrink-0 rounded-lg border px-3 py-2 text-sm font-medium"
           style={{ borderColor: "var(--border)", background: "var(--surface)", color: "var(--text)" }}
         >
-          Niveau des joueurs
+          Joueurs de l'organisation
         </button>
       </div>
 
