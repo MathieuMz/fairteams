@@ -25,7 +25,7 @@ export default function TabTeams({
 
   async function assignCaptain(playerId: string, team: number) {
     try {
-      await api.updatePlayer(playerId, { team });
+      await api.updatePlayer(competition.slug, playerId, { team });
       onUpdated();
     } catch (err) {
       alert(err instanceof Error ? err.message : "Erreur lors de l'assignation");

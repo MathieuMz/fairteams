@@ -12,7 +12,7 @@ type Props = {
   onUpdated: () => void;
 };
 
-type Patch = { level?: number; isCaptain?: boolean; team?: number | null };
+type Patch = { isCaptain?: boolean; team?: number | null };
 
 const emptyNewPlayer = { firstName: "", lastName: "", gender: "H" as Gender, level: 50 };
 
@@ -54,7 +54,7 @@ export default function TabRoster({ players, competition, constraints, onUpdated
     setSaving(true);
     try {
       await Promise.all(
-        Object.entries(patches).map(([id, p]) => api.updatePlayer(id, p)),
+        Object.entries(patches).map(([id, p]) => api.updatePlayer(competition.slug, id, p)),
       );
       setPatches({});
       onUpdated();
@@ -69,7 +69,7 @@ export default function TabRoster({ players, competition, constraints, onUpdated
     setConfirmRemoveId(null);
     setRemovingId(id);
     try {
-      await api.deletePlayer(id);
+      await api.deletePlayer(competition.slug, id);
       setPatches((prev) => {
         if (!(id in prev)) return prev;
         const next = { ...prev };
@@ -226,6 +226,11 @@ export default function TabRoster({ players, competition, constraints, onUpdated
           </div>
         )}
       </div>
+      <p className="text-xs mb-3" style={{ color: "var(--text-muted)" }}>
+        L&apos;équipe et le statut de capitaine sont propres à cette compétition.
+        Le niveau (affiché ici en lecture seule) se modifie dans l&apos;onglet
+        « Niveau ».
+      </p>
       <input
         type="text"
         placeholder="Rechercher un joueur"
@@ -240,7 +245,6 @@ export default function TabRoster({ players, competition, constraints, onUpdated
       >
         {filtered.map((p, i) => {
           const cur = patches[p.id] ?? {};
-          const level = cur.level ?? p.level;
           const isCaptain = cur.isCaptain ?? p.isCaptain;
           const team = "team" in cur ? cur.team : p.team;
           const ownConstraints = constraints.filter(
@@ -272,22 +276,10 @@ export default function TabRoster({ players, competition, constraints, onUpdated
                   )}
                 </span>
                 <span
-                  className="flex items-center gap-1 text-xs"
+                  className="flex items-center gap-1 text-xs font-mono"
                   style={{ color: "var(--text-2)" }}
                 >
-                  niv.
-                  <input
-                    type="number"
-                    step={1}
-                    min={1}
-                    max={100}
-                    value={level}
-                    className="w-16 rounded border px-2 py-0.5 text-xs"
-                    style={inputStyle}
-                    onChange={(e) =>
-                      patch(p.id, { level: parseInt(e.target.value) || 0 })
-                    }
-                  />
+                  niv. {p.level}
                 </span>
                 <label
                   className="flex items-center gap-1.5 text-xs cursor-pointer"

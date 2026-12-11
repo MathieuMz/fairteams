@@ -44,7 +44,7 @@ export async function register(app: FastifyInstance) {
     if (!Array.isArray(proposals)) return reply.status(400).send({ error: 'proposals array required' })
 
     const updated = await Promise.all(
-      proposals.map(p => repo.updatePlayer(p.playerId, { team: p.to }))
+      proposals.map(p => repo.updatePlayer(competition.id, p.playerId, { team: p.to }))
     )
     return updated
   })

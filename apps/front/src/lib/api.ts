@@ -2,6 +2,8 @@ import type {
   Competition,
   CompetitionConfig,
   CompetitionData,
+  Organization,
+  OrganizationPlayer,
   Player,
   Constraint,
   ConstraintType,
@@ -26,6 +28,7 @@ async function json<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export type NewPlayer = {
+  externalId?: string
   firstName: string
   lastName: string
   gender: Gender
@@ -41,8 +44,17 @@ export type NewConstraint = {
 }
 
 export const api = {
-  createCompetition: (name: string) =>
-    json<Competition>('/competitions', { method: 'POST', body: JSON.stringify({ name }) }),
+  listOrganizations: () =>
+    json<Organization[]>('/organizations'),
+
+  listOrganizationPlayers: (organizationId: string) =>
+    json<OrganizationPlayer[]>(`/organizations/${organizationId}/players`),
+
+  updatePlayerGlobal: (id: string, patch: Partial<OrganizationPlayer>) =>
+    json<void>(`/players/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+
+  createCompetition: (name: string, organizationId: string) =>
+    json<Competition>('/competitions', { method: 'POST', body: JSON.stringify({ name, organizationId }) }),
 
   getCompetition: (slug: string) =>
     json<CompetitionData>(`/competitions/${slug}`),
@@ -53,11 +65,11 @@ export const api = {
   addPlayers: (slug: string, players: NewPlayer[]) =>
     json<Player[]>(`/competitions/${slug}/players`, { method: 'POST', body: JSON.stringify({ players }) }),
 
-  updatePlayer: (id: string, patch: Partial<Player>) =>
-    json<Player>(`/players/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  updatePlayer: (slug: string, id: string, patch: Partial<Player>) =>
+    json<Player>(`/competitions/${slug}/players/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
 
-  deletePlayer: (id: string) =>
-    json<void>(`/players/${id}`, { method: 'DELETE' }),
+  deletePlayer: (slug: string, id: string) =>
+    json<void>(`/competitions/${slug}/players/${id}`, { method: 'DELETE' }),
 
   resetData: (slug: string) =>
     json<void>(`/competitions/${slug}/reset`, { method: 'POST' }),

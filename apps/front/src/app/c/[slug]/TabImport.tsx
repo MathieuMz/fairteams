@@ -14,6 +14,7 @@ type Props = {
 }
 
 type PendingRow = {
+  externalId?: string  // id venant du CSV : relie à un joueur global déjà connu s'il existe
   firstName: string
   lastName: string
   gender: 'H' | 'F'
@@ -40,7 +41,7 @@ export default function TabImport({ slug, competition, players, onUpdated }: Pro
 
   function parseCSV(text: string) {
     const parsed = Papa.parse<Record<string, string>>(text, { header: true, skipEmptyLines: true })
-    const existingIds = new Set(players.map(p => p.id))
+    const existingIds = new Set(players.map(p => p.externalId).filter((id): id is string => !!id))
     const rows = parsed.data.map(r => {
       const key = Object.fromEntries(Object.keys(r).map(k => [k.trim().toLowerCase(), r[k]]))
       const firstName = (key.first_name || key.firstname || '').trim()
@@ -62,7 +63,7 @@ export default function TabImport({ slug, competition, players, onUpdated }: Pro
     const newRows = rows.filter(r => !r.id || !existingIds.has(r.id))
     setTotalRead(rows.length)
     setKnownCount(rows.length - newRows.length)
-    setPending(newRows.map(r => ({ firstName: r.firstName, lastName: r.lastName, gender: r.gender, rawLabel: r.rawLabel, level: r.level })))
+    setPending(newRows.map(r => ({ externalId: r.id || undefined, firstName: r.firstName, lastName: r.lastName, gender: r.gender, rawLabel: r.rawLabel, level: r.level })))
   }
 
   function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -88,6 +89,7 @@ export default function TabImport({ slug, competition, players, onUpdated }: Pro
     setImporting(true)
     try {
       await api.addPlayers(slug, mappable.map(r => ({
+        externalId: r.externalId,
         firstName: r.firstName,
         lastName: r.lastName,
         gender: r.gender,
@@ -128,7 +130,7 @@ export default function TabImport({ slug, competition, players, onUpdated }: Pro
         if (p.team === null) return
         if (!byTeam[p.team] || p.level > byTeam[p.team].level) byTeam[p.team] = p
       })
-      await Promise.all(Object.values(byTeam).map(p => api.updatePlayer(p.id, { isCaptain: true })))
+      await Promise.all(Object.values(byTeam).map(p => api.updatePlayer(slug, p.id, { isCaptain: true })))
       onUpdated()
     } finally {
       setLoadingFullDemo(false)
@@ -230,6 +232,11 @@ export default function TabImport({ slug, competition, players, onUpdated }: Pro
           ({competition.levelLabels.length > 0
             ? competition.levelLabels.map(l => `${l.label}→${l.level}`).join(', ')
             : 'aucune correspondance définie'}).
+        </p>
+        <p className="text-xs mb-3" style={{ color: 'var(--text-muted)' }}>
+          Si la colonne <code className="font-mono">id</code> correspond à un joueur déjà connu
+          (dans n&apos;importe quelle compétition), son nom, son genre et son niveau enregistrés
+          sont réutilisés — les valeurs de cette ligne CSV sont alors ignorées.
         </p>
 
         {noMapping && (

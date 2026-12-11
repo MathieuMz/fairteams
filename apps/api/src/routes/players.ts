@@ -1,16 +1,30 @@
 import type { FastifyInstance } from 'fastify'
 import * as repo from '../lib/repo'
-import type { Player } from '../domain/types'
+import type { Player, NewPlayerInput, OrganizationPlayer } from '../domain/types'
 import { bestTeamForPlayer } from '../domain/balancing'
 
 export async function register(app: FastifyInstance) {
+  // GET /organizations/:id/players — tous les joueurs de l'organisation, toutes compétitions confondues
+  app.get('/organizations/:id/players', async (req) => {
+    const { id } = req.params as { id: string }
+    return repo.listPlayersByOrganization(id)
+  })
+
+  // PATCH /players/:id — modifie les caractéristiques globales d'un joueur (nom, genre, niveau)
+  app.patch('/players/:id', async (req, reply) => {
+    const { id } = req.params as { id: string }
+    const patch = req.body as Partial<Pick<OrganizationPlayer, 'firstName' | 'lastName' | 'gender' | 'level'>>
+    await repo.updatePlayerGlobalFields(id, patch)
+    return reply.status(204).send()
+  })
+
   // POST /competitions/:slug/players  (bulk import)
   app.post('/competitions/:slug/players', async (req, reply) => {
     const { slug } = req.params as { slug: string }
     const competition = await repo.getCompetitionBySlug(slug)
     if (!competition) return reply.status(404).send({ error: 'competition not found' })
 
-    const { players: inputs } = req.body as { players: Omit<Player, 'id' | 'competitionId'>[] }
+    const { players: inputs } = req.body as { players: NewPlayerInput[] }
     if (!Array.isArray(inputs) || !inputs.length) return reply.status(400).send({ error: 'players array required' })
 
     // Assigner automatiquement une équipe via l'algo si team est null
@@ -20,29 +34,33 @@ export async function register(app: FastifyInstance) {
     const toInsert = inputs.map(p => {
       if (p.team !== null && p.team !== undefined) return p
       const all = [...existing]
-      const team = bestTeamForPlayer({ ...p, id: '', competitionId: competition.id }, competition, all, constraints)
+      const asPlayer = { ...p, id: '', competitionId: competition.id, externalId: p.externalId ?? null }
+      const team = bestTeamForPlayer(asPlayer, competition, all, constraints)
       const inserted = { ...p, team }
-      existing.push({ ...inserted, id: '', competitionId: competition.id })
+      existing.push({ ...asPlayer, team })
       return inserted
     })
 
-    const created = await repo.bulkCreatePlayers(competition.id, toInsert)
+    const created = await repo.addPlayersToCompetition(competition.id, competition.organizationId, toInsert)
     return reply.status(201).send(created)
   })
 
-  // PATCH /players/:id
-  app.patch('/players/:id', async (req, reply) => {
-    const { id } = req.params as { id: string }
+  // PATCH /competitions/:slug/players/:id
+  app.patch('/competitions/:slug/players/:id', async (req, reply) => {
+    const { slug, id } = req.params as { slug: string; id: string }
     const patch = req.body as Partial<Player>
 
-    const current = await repo.getPlayer(id)
+    const competition = await repo.getCompetitionBySlug(slug)
+    if (!competition) return reply.status(404).send({ error: 'competition not found' })
+
+    const current = await repo.getCompetitionPlayer(competition.id, id)
     if (!current) return reply.status(404).send({ error: 'player not found' })
 
     // Deux capitaines ne peuvent jamais partager la même équipe.
     const nextIsCaptain = patch.isCaptain ?? current.isCaptain
     const nextTeam = 'team' in patch ? patch.team : current.team
     if (nextIsCaptain && nextTeam !== null && nextTeam !== undefined) {
-      const siblings = await repo.listPlayers(current.competitionId)
+      const siblings = await repo.listPlayers(competition.id)
       const conflict = siblings.find(
         (p) => p.id !== id && p.isCaptain && p.team === nextTeam,
       )
@@ -53,16 +71,18 @@ export async function register(app: FastifyInstance) {
       }
     }
 
-    const updated = await repo.updatePlayer(id, patch)
+    const updated = await repo.updatePlayer(competition.id, id, patch)
     return updated
   })
 
-  // DELETE /players/:id
-  app.delete('/players/:id', async (req, reply) => {
-    const { id } = req.params as { id: string }
-    const current = await repo.getPlayer(id)
+  // DELETE /competitions/:slug/players/:id  — retire le joueur de cette compétition uniquement
+  app.delete('/competitions/:slug/players/:id', async (req, reply) => {
+    const { slug, id } = req.params as { slug: string; id: string }
+    const competition = await repo.getCompetitionBySlug(slug)
+    if (!competition) return reply.status(404).send({ error: 'competition not found' })
+    const current = await repo.getCompetitionPlayer(competition.id, id)
     if (!current) return reply.status(404).send({ error: 'player not found' })
-    await repo.deletePlayer(id)
+    await repo.removePlayerFromCompetition(competition.id, id)
     return reply.status(204).send()
   })
 

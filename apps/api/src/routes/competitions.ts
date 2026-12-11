@@ -3,12 +3,22 @@ import * as repo from '../lib/repo'
 import type { CompetitionConfig } from '../domain/types'
 
 export async function register(app: FastifyInstance) {
+  // GET /organizations
+  app.get('/organizations', async () => {
+    return repo.listOrganizations()
+  })
+
   // POST /competitions
   app.post('/competitions', async (req, reply) => {
-    const { name } = req.body as { name?: string }
+    const { name, organizationId } = req.body as { name?: string; organizationId?: string }
     if (!name?.trim()) return reply.status(400).send({ error: 'name required' })
-    const competition = await repo.createCompetition(name.trim())
-    return reply.status(201).send(competition)
+    if (!organizationId) return reply.status(400).send({ error: 'organizationId required' })
+    try {
+      const competition = await repo.createCompetition(name.trim(), organizationId)
+      return reply.status(201).send(competition)
+    } catch {
+      return reply.status(400).send({ error: 'invalid organizationId' })
+    }
   })
 
   // GET /competitions/:slug — retourne competition + players + constraints

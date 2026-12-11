@@ -16,15 +16,32 @@ export type CompetitionConfig = {
   weights: Record<Criterion, number>
 }
 
+export type Organization = {
+  id: string
+  label: string
+}
+
 export type Competition = {
   id: string
+  organizationId: string
+  organizationLabel: string
   slug: string
   name: string
 } & CompetitionConfig
 
+export type OrganizationPlayer = {
+  id: string
+  externalId: string | null
+  firstName: string
+  lastName: string
+  gender: Gender
+  level: number
+}
+
 export type Player = {
   id: string
   competitionId: string
+  externalId: string | null
   firstName: string
   lastName: string
   gender: Gender

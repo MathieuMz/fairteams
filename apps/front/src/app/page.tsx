@@ -1,8 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/api'
+import type { Organization } from '@/lib/types'
 
 export default function HomePage() {
   const router = useRouter()
@@ -10,17 +11,27 @@ export default function HomePage() {
   const [createLoading, setCreateLoading] = useState(false)
   const [createError, setCreateError] = useState('')
 
+  const [organizations, setOrganizations] = useState<Organization[]>([])
+  const [organizationId, setOrganizationId] = useState('')
+
   const [joinSlug, setJoinSlug] = useState('')
   const [joinLoading, setJoinLoading] = useState(false)
   const [joinError, setJoinError] = useState('')
 
+  useEffect(() => {
+    api.listOrganizations().then(orgs => {
+      setOrganizations(orgs)
+      if (orgs.length) setOrganizationId(orgs[0].id)
+    }).catch(() => {})
+  }, [])
+
   async function handleCreate(e: { preventDefault(): void }) {
     e.preventDefault()
-    if (!createName.trim()) return
+    if (!createName.trim() || !organizationId) return
     setCreateLoading(true)
     setCreateError('')
     try {
-      const comp = await api.createCompetition(createName.trim())
+      const comp = await api.createCompetition(createName.trim(), organizationId)
       router.push(`/c/${comp.slug}`)
     } catch (err) {
       setCreateError(err instanceof Error ? err.message : 'Erreur')
@@ -70,10 +81,21 @@ export default function HomePage() {
                 className="w-full rounded-lg border px-3 py-2 text-sm outline-none focus:ring-2"
                 style={{ borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--text)', '--tw-ring-color': 'var(--accent)' } as React.CSSProperties}
               />
+              <select
+                value={organizationId}
+                onChange={e => setOrganizationId(e.target.value)}
+                className="w-full rounded-lg border px-3 py-2 text-sm outline-none focus:ring-2"
+                style={{ borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--text)', '--tw-ring-color': 'var(--accent)' } as React.CSSProperties}
+              >
+                {!organizations.length && <option value="">Aucune organisation disponible</option>}
+                {organizations.map(org => (
+                  <option key={org.id} value={org.id}>{org.label}</option>
+                ))}
+              </select>
               {createError && <p className="text-xs" style={{ color: 'var(--danger)' }}>{createError}</p>}
               <button
                 type="submit"
-                disabled={createLoading || !createName.trim()}
+                disabled={createLoading || !createName.trim() || !organizationId}
                 className="rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-50 transition-colors"
                 style={{ background: 'var(--accent)' }}
               >

@@ -9,12 +9,13 @@ import TabImport from "./TabImport";
 import TabRoster from "./TabRoster";
 import TabConstraints from "./TabConstraints";
 import RebalancePreview from "./RebalancePreview";
+import OrganizationPlayersModal from "./OrganizationPlayersModal";
 
 type Tab = "teams" | "config" | "import" | "roster" | "constraints";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "teams", label: "Équipes" },
-  { id: "roster", label: "Joueurs" },
+  { id: "roster", label: "Effectif" },
   { id: "constraints", label: "Contraintes" },
   { id: "config", label: "Configuration" },
   { id: "import", label: "Import CSV" },
@@ -33,6 +34,7 @@ export default function CompetitionApp({ slug, initialData }: Props) {
   >(null);
   const [rebalanceLoading, setRebalanceLoading] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [showPlayersModal, setShowPlayersModal] = useState(false);
 
   const { competition, players, constraints } = data;
 
@@ -111,10 +113,18 @@ export default function CompetitionApp({ slug, initialData }: Props) {
               style={{ color: "var(--text-2)" }}
             >
               {players.length} joueur{players.length > 1 ? "s" : ""} ·{" "}
-              {competition.numTeams} équipes · clé: {slug}
+              {competition.numTeams} équipes · clé: {slug} · organisation:{" "}
+              {competition.organizationLabel}
             </p>
           </div>
         </div>
+        <button
+          onClick={() => setShowPlayersModal(true)}
+          className="flex-shrink-0 rounded-lg border px-3 py-2 text-sm font-medium"
+          style={{ borderColor: "var(--border)", background: "var(--surface)", color: "var(--text)" }}
+        >
+          Niveau des joueurs
+        </button>
       </div>
 
       {/* Nav */}
@@ -191,6 +201,17 @@ export default function CompetitionApp({ slug, initialData }: Props) {
           />
         )}
       </div>
+
+      {showPlayersModal && (
+        <OrganizationPlayersModal
+          organizationId={competition.organizationId}
+          organizationLabel={competition.organizationLabel}
+          onClose={() => {
+            setShowPlayersModal(false);
+            refresh();
+          }}
+        />
+      )}
 
       {rebalanceLoading && (
         <div className="fixed inset-0 flex items-center justify-center z-50 pointer-events-none">
