@@ -9,10 +9,11 @@ const CRITERIA_DISPLAY_ORDER: Criterion[] = ['friends', 'beginner', 'level']
 
 type Props = {
   competition: Competition
+  playersCount: number
   onUpdated: () => void
 }
 
-export default function TabConfig({ competition, onUpdated }: Props) {
+export default function TabConfig({ competition, playersCount, onUpdated }: Props) {
   const [cfg, setCfg] = useState<CompetitionConfig>({
     numTeams: competition.numTeams,
     targetMen: competition.targetMen,
@@ -23,6 +24,8 @@ export default function TabConfig({ competition, onUpdated }: Props) {
     weights: { ...competition.weights },
   })
   const [saving, setSaving] = useState(false)
+  const [confirmReset, setConfirmReset] = useState(false)
+  const [resetting, setResetting] = useState(false)
 
   function n(val: string, fallback = 0) { return parseInt(val) || fallback }
 
@@ -40,12 +43,42 @@ export default function TabConfig({ competition, onUpdated }: Props) {
     }
   }
 
+  async function resetData() {
+    setResetting(true)
+    try {
+      await api.resetData(competition.slug)
+      setConfirmReset(false)
+      onUpdated()
+    } finally {
+      setResetting(false)
+    }
+  }
+
   const row = 'flex items-center justify-between py-3 border-b gap-3'
   const input = 'rounded-lg border px-3 py-1.5 text-sm w-16 outline-none'
   const style = { borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--text)' }
 
   return (
     <div className="flex flex-col gap-4">
+      {confirmReset && (
+        <div className="fixed inset-0 flex items-center justify-center z-50" style={{ background: 'rgba(28,43,34,0.45)' }}>
+          <div className="rounded-xl p-6 max-w-sm w-[90%]" style={{ background: 'var(--surface)' }}>
+            <h3 className="font-semibold mb-2">Réinitialiser cette compétition ?</h3>
+            <p className="text-sm mb-5" style={{ color: 'var(--text-2)' }}>
+              Tous les joueurs ({playersCount}) et contraintes de cette compétition seront effacés
+              définitivement. La configuration est conservée, et les autres compétitions de
+              l&apos;organisation ne sont pas affectées.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setConfirmReset(false)} className="rounded-lg border px-4 py-2 text-sm" style={style}>Annuler</button>
+              <button onClick={resetData} disabled={resetting} className="rounded-lg px-4 py-2 text-sm text-white disabled:opacity-50" style={{ background: 'var(--danger)' }}>
+                {resetting ? 'Réinitialisation…' : 'Réinitialiser quand même'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="rounded-xl border p-5" style={style}>
         <p className="text-xs font-semibold uppercase tracking-wider mb-3" style={{ color: 'var(--text-muted)' }}>Structure</p>
         <div className={row} style={{ borderColor: 'var(--border)' }}>
@@ -108,6 +141,17 @@ export default function TabConfig({ competition, onUpdated }: Props) {
           className="rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
           style={{ background: 'var(--accent)' }}>
           {saving ? 'Enregistrement…' : 'Enregistrer la configuration'}
+        </button>
+      </div>
+
+      <div className="rounded-xl border p-5" style={{ background: 'var(--surface)', borderColor: 'var(--danger)' }}>
+        <p className="text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: 'var(--danger)' }}>Zone de réinitialisation</p>
+        <p className="text-sm mb-3" style={{ color: 'var(--text-2)' }}>
+          Efface tous les joueurs et contraintes de cette compétition. La configuration est conservée.
+        </p>
+        <button onClick={() => setConfirmReset(true)}
+          className="rounded-lg px-4 py-2 text-sm text-white" style={{ background: 'var(--danger)' }}>
+          Réinitialiser cette compétition
         </button>
       </div>
     </div>

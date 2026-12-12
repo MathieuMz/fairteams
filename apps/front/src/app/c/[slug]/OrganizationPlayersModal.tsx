@@ -88,7 +88,7 @@ export default function OrganizationPlayersModal({ organizationId, organizationL
       >
         <div className="flex items-center justify-between p-5 pb-3 flex-shrink-0">
           <div>
-            <h2 className="font-semibold">Niveau des joueurs</h2>
+            <h2 className="font-semibold">Joueurs de l'organisation</h2>
             <p className="text-xs" style={{ color: "var(--text-muted)" }}>
               Tous les joueurs de {organizationLabel}, toutes compétitions confondues.
             </p>

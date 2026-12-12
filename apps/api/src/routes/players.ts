@@ -45,6 +45,47 @@ export async function register(app: FastifyInstance) {
     return reply.status(201).send(created)
   })
 
+  // POST /competitions/:slug/players/existing — rattache des joueurs déjà connus de
+  // l'organisation (ex. inscrits sur une autre compétition) à cette compétition
+  app.post('/competitions/:slug/players/existing', async (req, reply) => {
+    const { slug } = req.params as { slug: string }
+    const competition = await repo.getCompetitionBySlug(slug)
+    if (!competition) return reply.status(404).send({ error: 'competition not found' })
+
+    const { playerIds } = req.body as { playerIds: string[] }
+    if (!Array.isArray(playerIds) || !playerIds.length) {
+      return reply.status(400).send({ error: 'playerIds array required' })
+    }
+
+    const orgPlayers = await repo.listPlayersByOrganization(competition.organizationId)
+    const orgPlayerById = new Map(orgPlayers.map((p) => [p.id, p]))
+
+    const existing = await repo.listPlayers(competition.id)
+    const constraints = await repo.listConstraints(competition.id)
+
+    const entries = playerIds.flatMap((id) => {
+      const op = orgPlayerById.get(id)
+      if (!op) return []
+      const asPlayer: Player = {
+        id,
+        competitionId: competition.id,
+        externalId: op.externalId,
+        firstName: op.firstName,
+        lastName: op.lastName,
+        gender: op.gender,
+        level: op.level,
+        isCaptain: false,
+        team: null,
+      }
+      const team = bestTeamForPlayer(asPlayer, competition, existing, constraints)
+      existing.push({ ...asPlayer, team })
+      return [{ playerId: id, isCaptain: false, team }]
+    })
+
+    const created = await repo.linkExistingPlayersToCompetition(competition.id, entries)
+    return reply.status(201).send(created)
+  })
+
   // PATCH /competitions/:slug/players/:id
   app.patch('/competitions/:slug/players/:id', async (req, reply) => {
     const { slug, id } = req.params as { slug: string; id: string }

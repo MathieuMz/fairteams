@@ -55,7 +55,7 @@ apps/api/src/
   lib/slug.ts                  6-char base32 slug generator
   lib/repo.ts                  All Supabase CRUD (snake_case ↔ camelCase)
   routes/competitions.ts       POST /competitions, GET /:slug, PATCH /:slug/config
-  routes/players.ts            POST /:slug/players, PATCH /players/:id, POST /:slug/reset
+  routes/players.ts            POST /:slug/players, POST /:slug/players/existing, PATCH /players/:id, POST /:slug/reset
   routes/constraints.ts        POST /:slug/constraints, DELETE /constraints/:id
   routes/rebalance.ts          POST /:slug/rebalance-proposals, POST /:slug/apply-proposals
 
@@ -65,11 +65,13 @@ apps/front/src/
   app/page.tsx                 Home: create competition + join by key
   app/c/[slug]/page.tsx        Server component — awaits params, fetches data
   app/c/[slug]/competition-app.tsx  Main client component, tab state, rebalance flow
-  app/c/[slug]/helpers.ts      Labels, isBeginner, computeTeamStats (display), demo data
+  app/c/[slug]/helpers.ts      Labels, isBeginner, computeTeamStats (display)
   app/c/[slug]/TabTeams.tsx    Team grid cards + CSV export of the roster
-  app/c/[slug]/TabConfig.tsx   Config form + criteria weight sliders
-  app/c/[slug]/TabImport.tsx   CSV import (papaparse) + demo loaders + reset
-  app/c/[slug]/TabRoster.tsx   Manual player editing
+  app/c/[slug]/TabConfig.tsx   Config form + criteria weight sliders + reset-competition-data zone
+  app/c/[slug]/TabRoster.tsx   Manual player editing + add/import entry points
+  app/c/[slug]/AddExistingPlayersModal.tsx  Pick org players not yet in this competition
+  app/c/[slug]/ImportCsvModal.tsx  CSV import (papaparse), matched by external_id against org players
+  app/c/[slug]/OrganizationPlayersModal.tsx  Edit a player's org-wide level/gender
   app/c/[slug]/TabConstraints.tsx  Constraint CRUD
   app/c/[slug]/RebalancePreview.tsx  Editable proposals before confirm
   lib/types.ts                 Same types as API + CompetitionData

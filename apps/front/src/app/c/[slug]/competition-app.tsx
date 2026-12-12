@@ -5,20 +5,18 @@ import type { CompetitionData, RebalanceProposal } from "@/lib/types";
 import { api } from "@/lib/api";
 import TabTeams from "./TabTeams";
 import TabConfig from "./TabConfig";
-import TabImport from "./TabImport";
 import TabRoster from "./TabRoster";
 import TabConstraints from "./TabConstraints";
 import RebalancePreview from "./RebalancePreview";
 import OrganizationPlayersModal from "./OrganizationPlayersModal";
 
-type Tab = "teams" | "config" | "import" | "roster" | "constraints";
+type Tab = "teams" | "config" | "roster" | "constraints";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "teams", label: "Équipes" },
-  { id: "roster", label: "Effectif" },
+  { id: "roster", label: "Joueurs" },
   { id: "constraints", label: "Contraintes" },
   { id: "config", label: "Configuration" },
-  { id: "import", label: "Import CSV" },
 ];
 
 type Props = {
@@ -177,13 +175,10 @@ export default function CompetitionApp({ slug, initialData }: Props) {
             onUpdated={handleUpdated}
           />
         ) : activeTab === "config" ? (
-          <TabConfig competition={competition} onUpdated={handleUpdated} />
-        ) : activeTab === "import" ? (
-          <TabImport
-            slug={slug}
+          <TabConfig
             competition={competition}
-            players={players}
-            onUpdated={handleUpdatedAndSwitchTeams}
+            playersCount={players.length}
+            onUpdated={handleUpdated}
           />
         ) : activeTab === "roster" ? (
           <TabRoster
@@ -191,6 +186,7 @@ export default function CompetitionApp({ slug, initialData }: Props) {
             competition={competition}
             constraints={constraints}
             onUpdated={handleUpdated}
+            onImported={handleUpdatedAndSwitchTeams}
           />
         ) : (
           <TabConstraints

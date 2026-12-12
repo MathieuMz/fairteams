@@ -290,6 +290,46 @@ export async function addPlayersToCompetition(
   return (data ?? []).map((row) => toPlayer({ ...row, competition_id: competitionId }));
 }
 
+// Rattache des joueurs globaux déjà existants (d'une autre compétition de l'organisation)
+// à cette compétition, sans créer de nouvelle ligne dans `players`.
+export async function linkExistingPlayersToCompetition(
+  competitionId: string,
+  entries: { playerId: string; isCaptain: boolean; team: number | null }[],
+): Promise<Player[]> {
+  if (!entries.length) return [];
+
+  const playerIds = entries.map((e) => e.playerId);
+  const { data: already, error: alreadyErr } = await supabase
+    .from("competition_players")
+    .select("player_id")
+    .eq("competition_id", competitionId)
+    .in("player_id", playerIds);
+  if (alreadyErr) throw alreadyErr;
+  const alreadyLinked = new Set((already ?? []).map((r) => r.player_id as string));
+
+  const joinRows = entries
+    .filter((e) => !alreadyLinked.has(e.playerId))
+    .map((e) => ({
+      competition_id: competitionId,
+      player_id: e.playerId,
+      is_captain: e.isCaptain,
+      team: e.team,
+    }));
+
+  if (joinRows.length) {
+    const { error } = await supabase.from("competition_players").insert(joinRows);
+    if (error) throw error;
+  }
+
+  const { data, error } = await supabase
+    .from("competition_players")
+    .select(PLAYER_SELECT)
+    .eq("competition_id", competitionId)
+    .in("player_id", playerIds);
+  if (error) throw error;
+  return (data ?? []).map((row) => toPlayer({ ...row, competition_id: competitionId }));
+}
+
 export async function updatePlayer(
   competitionId: string,
   playerId: string,

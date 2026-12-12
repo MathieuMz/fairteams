@@ -4,20 +4,26 @@ import { useState } from "react";
 import type { Player, Competition, Constraint, Gender } from "@/lib/types";
 import { api } from "@/lib/api";
 import { RELATION_LABELS, RELATION_KIND } from "./helpers";
+import AddExistingPlayersModal from "./AddExistingPlayersModal";
+import ImportCsvModal from "./ImportCsvModal";
 
 type Props = {
   players: Player[];
   competition: Competition;
   constraints: Constraint[];
   onUpdated: () => void;
+  onImported: () => void;
 };
 
 type Patch = { isCaptain?: boolean; team?: number | null };
+type SortBy = "name" | "level" | "team";
 
 const emptyNewPlayer = { firstName: "", lastName: "", gender: "H" as Gender, level: 50 };
 
-export default function TabRoster({ players, competition, constraints, onUpdated }: Props) {
+export default function TabRoster({ players, competition, constraints, onUpdated, onImported }: Props) {
   const [search, setSearch] = useState("");
+  const [sortBy, setSortBy] = useState<SortBy>("name");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [patches, setPatches] = useState<Record<string, Patch>>({});
   const [saving, setSaving] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
@@ -27,6 +33,8 @@ export default function TabRoster({ players, competition, constraints, onUpdated
   const [addError, setAddError] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
+  const [showExistingModal, setShowExistingModal] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
 
   function toggleExpand(id: string) {
     setExpanded((prev) => {
@@ -38,13 +46,25 @@ export default function TabRoster({ players, competition, constraints, onUpdated
 
   const dirty = Object.keys(patches).length > 0;
 
+  function effectiveTeam(p: Player): number {
+    const cur = patches[p.id];
+    const t = cur && "team" in cur ? cur.team : p.team;
+    return t === null || t === undefined ? Infinity : t;
+  }
+
   const filtered = players
     .filter((p) =>
       `${p.firstName} ${p.lastName}`.toLowerCase().includes(search.toLowerCase()),
     )
-    .sort((a, b) =>
-      `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, "fr"),
-    );
+    .sort((a, b) => {
+      const cmp =
+        sortBy === "level"
+          ? a.level - b.level
+          : sortBy === "team"
+            ? effectiveTeam(a) - effectiveTeam(b)
+            : `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, "fr");
+      return sortDir === "asc" ? cmp : -cmp;
+    });
 
   function patch(id: string, update: Patch) {
     setPatches((prev) => ({ ...prev, [id]: { ...prev[id], ...update } }));
@@ -144,13 +164,29 @@ export default function TabRoster({ players, competition, constraints, onUpdated
       )}
       <div className="mb-3">
         {!showAddForm ? (
-          <button
-            onClick={() => setShowAddForm(true)}
-            className="rounded-lg px-4 py-1.5 text-sm font-medium text-white"
-            style={{ background: "var(--accent)" }}
-          >
-            + Ajouter un joueur
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setShowExistingModal(true)}
+              className="rounded-lg text-white px-4 py-1.5 text-sm font-medium"
+              style={{ background: "var(--accent)" }}
+            >
+              + Joueurs existants
+            </button>
+            <button
+              onClick={() => setShowImportModal(true)}
+              className="rounded-lg  text-white px-4 py-1.5 text-sm font-medium"
+              style={{ background: "var(--accent)" }}
+            >
+              → Importer un CSV
+            </button>
+            <button
+              onClick={() => setShowAddForm(true)}
+              className="rounded-lg px-4 py-1.5 text-sm font-medium"
+              style={inputStyle}
+            >
+              + Ajouter un joueur
+            </button>
+          </div>
         ) : (
           <div
             className="rounded-xl border p-4"
@@ -231,14 +267,35 @@ export default function TabRoster({ players, competition, constraints, onUpdated
         Le niveau (affiché ici en lecture seule) se modifie dans l&apos;onglet
         « Niveau ».
       </p>
-      <input
-        type="text"
-        placeholder="Rechercher un joueur"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        className="w-full rounded-lg border px-3 py-2 text-sm mb-3 outline-none"
-        style={inputStyle}
-      />
+      <div className="flex items-center gap-2 mb-3">
+        <input
+          type="text"
+          placeholder="Rechercher un joueur"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="flex-1 rounded-lg border px-3 py-2 text-sm outline-none"
+          style={inputStyle}
+        />
+        <select
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value as SortBy)}
+          className="rounded-lg border px-2 py-2 text-sm flex-shrink-0"
+          style={inputStyle}
+        >
+          <option value="name">Trier par nom</option>
+          <option value="level">Trier par niveau</option>
+          <option value="team">Trier par équipe</option>
+        </select>
+        <button
+          type="button"
+          onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+          title={sortDir === "asc" ? "Ordre croissant" : "Ordre décroissant"}
+          className="flex-shrink-0 rounded-lg border px-3 py-2 text-sm"
+          style={inputStyle}
+        >
+          {sortDir === "asc" ? "↑" : "↓"}
+        </button>
+      </div>
       <div
         className="rounded-xl border"
         style={{ background: "var(--surface)", borderColor: "var(--border)" }}
@@ -417,6 +474,25 @@ export default function TabRoster({ players, competition, constraints, onUpdated
           </p>
         )}
       </div>
+
+      {showExistingModal && (
+        <AddExistingPlayersModal
+          organizationId={competition.organizationId}
+          competitionSlug={competition.slug}
+          currentPlayers={players}
+          onClose={() => setShowExistingModal(false)}
+          onAdded={onUpdated}
+        />
+      )}
+
+      {showImportModal && (
+        <ImportCsvModal
+          competition={competition}
+          players={players}
+          onClose={() => setShowImportModal(false)}
+          onImported={onImported}
+        />
+      )}
     </div>
   );
 }

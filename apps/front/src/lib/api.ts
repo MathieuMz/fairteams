@@ -65,6 +65,9 @@ export const api = {
   addPlayers: (slug: string, players: NewPlayer[]) =>
     json<Player[]>(`/competitions/${slug}/players`, { method: 'POST', body: JSON.stringify({ players }) }),
 
+  addExistingPlayers: (slug: string, playerIds: string[]) =>
+    json<Player[]>(`/competitions/${slug}/players/existing`, { method: 'POST', body: JSON.stringify({ playerIds }) }),
+
   updatePlayer: (slug: string, id: string, patch: Partial<Player>) =>
     json<Player>(`/competitions/${slug}/players/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
 
