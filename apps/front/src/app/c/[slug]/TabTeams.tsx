@@ -1,11 +1,36 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Papa from "papaparse";
 import type { Player, Competition, Constraint } from "@/lib/types";
 import { computeTeamStats, unmetConstraintsAsRequester } from "./helpers";
 import { api } from "@/lib/api";
 import UnmetConstraintsModal from "./UnmetConstraintsModal";
+import ConstraintLinks, { ConstraintLegend } from "./ConstraintLinks";
+
+function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
+      <span style={{ color: "var(--text-2)" }}>{label}</span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        onClick={() => onChange(!checked)}
+        className="relative w-9 h-5 rounded-full transition-colors flex-shrink-0"
+        style={{ background: checked ? "var(--accent)" : "var(--border)" }}
+      >
+        <span
+          className="absolute top-0.5 left-0.5 w-4 h-4 rounded-full transition-transform"
+          style={{
+            background: "var(--surface)",
+            transform: checked ? "translateX(16px)" : "translateX(0)",
+          }}
+        />
+      </button>
+    </label>
+  );
+}
 
 type Props = {
   players: Player[];
@@ -26,6 +51,12 @@ export default function TabTeams({
 }: Props) {
   const [showPlayers, setShowPlayers] = useState(true);
   const [unmetFor, setUnmetFor] = useState<Player | null>(null);
+  const [showConstraints, setShowConstraints] = useState(false);
+  const [onlyUnmet, setOnlyUnmet] = useState(false);
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  // Les liens s'ancrent sur les lignes joueurs : elles doivent être visibles.
+  const linksVisible = showConstraints && showPlayers && constraints.length > 0;
 
   async function assignCaptain(playerId: string, team: number) {
     try {
@@ -83,7 +114,7 @@ export default function TabTeams({
 
   return (
     <div>
-      <div className="flex justify-between gap-2 mb-4">
+      <div className="flex flex-wrap justify-between gap-2 mb-4">
         <div className="flex gap-2">
           <button
             onClick={onRebalance}
@@ -104,26 +135,18 @@ export default function TabTeams({
             Recommencer
           </button>
         </div>
-        <div className="flex items-center gap-3">
-          <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
-            <span style={{ color: "var(--text-2)" }}>Voir joueurs</span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={showPlayers}
-              onClick={() => setShowPlayers((v) => !v)}
-              className="relative w-9 h-5 rounded-full transition-colors flex-shrink-0"
-              style={{ background: showPlayers ? "var(--accent)" : "var(--border)" }}
-            >
-              <span
-                className="absolute top-0.5 left-0.5 w-4 h-4 rounded-full transition-transform"
-                style={{
-                  background: "var(--surface)",
-                  transform: showPlayers ? "translateX(16px)" : "translateX(0)",
-                }}
-              />
-            </button>
-          </label>
+        <div className="flex flex-wrap items-center gap-3">
+          <Switch label="Voir joueurs" checked={showPlayers} onChange={setShowPlayers} />
+          {constraints.length > 0 && (
+            <Switch
+              label="Voir contraintes"
+              checked={showConstraints}
+              onChange={(v) => {
+                setShowConstraints(v);
+                if (v) setShowPlayers(true);
+              }}
+            />
+          )}
           <button
             onClick={exportCsv}
             className="rounded-lg border px-4 py-2 text-sm font-medium"
@@ -187,7 +210,26 @@ export default function TabTeams({
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      {linksVisible && (
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <ConstraintLegend />
+          <Switch label="Seulement non respectées" checked={onlyUnmet} onChange={setOnlyUnmet} />
+        </div>
+      )}
+
+      <div
+        ref={gridRef}
+        className={`relative grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 ${linksVisible ? "gap-x-12 gap-y-6" : "gap-4"}`}
+      >
+        {linksVisible && (
+          <ConstraintLinks
+            containerRef={gridRef}
+            players={players}
+            constraints={constraints}
+            focusId={focusId}
+            onlyUnmet={onlyUnmet}
+          />
+        )}
         {Array.from({ length: c.numTeams }, (_, t) => {
           const stats = computeTeamStats(t, c, players);
           const over =
@@ -297,7 +339,15 @@ export default function TabTeams({
                           return (
                             <div
                               key={p.id}
-                              className="flex justify-between text-xs py-0.5"
+                              data-player-id={p.id}
+                              onMouseEnter={linksVisible ? () => setFocusId(p.id) : undefined}
+                              onMouseLeave={linksVisible ? () => setFocusId(null) : undefined}
+                              className="flex justify-between text-xs py-0.5 -mx-1 px-1 rounded"
+                              style={
+                                linksVisible && focusId === p.id
+                                  ? { background: "var(--surface-2)" }
+                                  : undefined
+                              }
                             >
                               <span className="flex items-center gap-1">
                                 {p.firstName} {p.lastName}
