@@ -2,13 +2,15 @@
 
 import { useState } from "react";
 import Papa from "papaparse";
-import type { Player, Competition } from "@/lib/types";
-import { computeTeamStats } from "./helpers";
+import type { Player, Competition, Constraint } from "@/lib/types";
+import { computeTeamStats, unmetConstraintsAsRequester } from "./helpers";
 import { api } from "@/lib/api";
+import UnmetConstraintsModal from "./UnmetConstraintsModal";
 
 type Props = {
   players: Player[];
   competition: Competition;
+  constraints: Constraint[];
   onRebalance: () => void;
   onReshuffle: () => void;
   onUpdated: () => void;
@@ -17,11 +19,13 @@ type Props = {
 export default function TabTeams({
   players,
   competition,
+  constraints,
   onRebalance,
   onReshuffle,
   onUpdated,
 }: Props) {
   const [showPlayers, setShowPlayers] = useState(true);
+  const [unmetFor, setUnmetFor] = useState<Player | null>(null);
 
   async function assignCaptain(playerId: string, team: number) {
     try {
@@ -288,23 +292,35 @@ export default function TabTeams({
                         >
                           {g === "H" ? "Hommes" : "Femmes"}
                         </p>
-                        {group.map((p) => (
-                          <div
-                            key={p.id}
-                            className="flex justify-between text-xs py-0.5"
-                          >
-                            <span>
-                              {p.firstName} {p.lastName}
-                              {p.isCaptain ? " ★" : ""}
-                            </span>
-                            <span
-                              className="font-mono"
-                              style={{ color: "var(--text-2)" }}
+                        {group.map((p) => {
+                          const unmet = unmetConstraintsAsRequester(p, players, constraints);
+                          return (
+                            <div
+                              key={p.id}
+                              className="flex justify-between text-xs py-0.5"
                             >
-                              {p.level}
-                            </span>
-                          </div>
-                        ))}
+                              <span className="flex items-center gap-1">
+                                {p.firstName} {p.lastName}
+                                {p.isCaptain ? " ★" : ""}
+                                {unmet.length > 0 && (
+                                  <button
+                                    onClick={() => setUnmetFor(p)}
+                                    title={`${unmet.length} contrainte${unmet.length > 1 ? "s" : ""} non respectée${unmet.length > 1 ? "s" : ""}`}
+                                    style={{ color: "var(--danger)", cursor: 'pointer' }}
+                                  >
+                                    ⚠
+                                  </button>
+                                )}
+                              </span>
+                              <span
+                                className="font-mono"
+                                style={{ color: "var(--text-2)" }}
+                              >
+                                {p.level}
+                              </span>
+                            </div>
+                          );
+                        })}
                       </div>
                     );
                   })}
@@ -314,6 +330,14 @@ export default function TabTeams({
           );
         })}
       </div>
+
+      {unmetFor && (
+        <UnmetConstraintsModal
+          player={unmetFor}
+          unmet={unmetConstraintsAsRequester(unmetFor, players, constraints)}
+          onClose={() => setUnmetFor(null)}
+        />
+      )}
     </div>
   );
 }

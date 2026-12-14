@@ -170,6 +170,7 @@ export default function CompetitionApp({ slug, initialData }: Props) {
           <TabTeams
             players={players}
             competition={competition}
+            constraints={constraints}
             onRebalance={requestRebalance}
             onReshuffle={requestReshuffle}
             onUpdated={handleUpdated}

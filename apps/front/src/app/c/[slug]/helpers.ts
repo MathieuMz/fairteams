@@ -41,6 +41,27 @@ export function computeTeamStats(
   return { members, men, women, avg, beginners, captain };
 }
 
+export type UnmetConstraint = { constraint: Constraint; other: Player };
+
+// Contraintes où `player` est le demandeur (player1) et qui ne sont pas respectées
+// (les deux joueurs doivent être assignés pour qu'une contrainte soit jugée non respectée).
+export function unmetConstraintsAsRequester(
+  player: Player,
+  players: Player[],
+  constraints: Constraint[],
+): UnmetConstraint[] {
+  return constraints
+    .filter((c) => c.player1Id === player.id)
+    .flatMap((c) => {
+      const other = players.find((p) => p.id === c.player2Id);
+      if (!other || player.team === null || other.team === null) return [];
+      const sameTeam = player.team === other.team;
+      const wantSame = c.type === "doit" || c.type === "veut";
+      const satisfied = wantSame ? sameTeam : !sameTeam;
+      return satisfied ? [] : [{ constraint: c, other }];
+    });
+}
+
 export function fullName(p: { firstName: string; lastName: string }): string {
   return `${p.firstName} ${p.lastName}`;
 }
