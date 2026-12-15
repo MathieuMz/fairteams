@@ -219,7 +219,7 @@ export default function TabTeams({
 
       <div
         ref={gridRef}
-        className={`relative grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 ${linksVisible ? "gap-x-12 gap-y-6" : "gap-4"}`}
+        className={`relative grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 ${linksVisible ? "gap-x-12 gap-y-6 pr-12" : "gap-4"}`}
       >
         {linksVisible && (
           <ConstraintLinks
