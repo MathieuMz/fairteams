@@ -18,7 +18,7 @@ type Props = {
 type Patch = { isCaptain?: boolean; team?: number | null };
 type SortBy = "name" | "level" | "team";
 
-const emptyNewPlayer = { firstName: "", lastName: "", gender: "H" as Gender, level: 50 };
+const emptyNewPlayer = { externalId: "", firstName: "", lastName: "", gender: "H" as Gender, level: 50 };
 
 export default function TabRoster({ players, competition, constraints, onUpdated, onImported }: Props) {
   const [search, setSearch] = useState("");
@@ -31,6 +31,9 @@ export default function TabRoster({ players, competition, constraints, onUpdated
   const [newPlayer, setNewPlayer] = useState(emptyNewPlayer);
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
+  // ID externe déjà connu dans l'organisation : l'API rattachera ce joueur existant
+  // (nom/niveau saisis ignorés). On demande un second clic pour confirmer.
+  const [linkWarning, setLinkWarning] = useState<{ externalId: string; message: string } | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
   const [showExistingModal, setShowExistingModal] = useState(false);
@@ -104,27 +107,65 @@ export default function TabRoster({ players, competition, constraints, onUpdated
     }
   }
 
-  async function addPlayer() {
+  function resetAddForm() {
+    setNewPlayer(emptyNewPlayer);
+    setAddError(null);
+    setLinkWarning(null);
+  }
+
+  // Renvoie true si le joueur a été ajouté (le formulaire peut alors se fermer).
+  async function addPlayer(): Promise<boolean> {
     const firstName = newPlayer.firstName.trim();
     const lastName = newPlayer.lastName.trim();
+    const externalId = newPlayer.externalId.trim();
     if (!firstName || !lastName) {
       setAddError("Prénom et nom sont requis.");
-      return;
+      return false;
     }
     if (newPlayer.level < 1 || newPlayer.level > 100) {
       setAddError("Le niveau doit être entre 1 et 100.");
-      return;
+      return false;
+    }
+    if (externalId) {
+      const inCompetition = players.find((p) => p.externalId === externalId);
+      if (inCompetition) {
+        setAddError(
+          `L'ID externe « ${externalId} » est déjà utilisé dans cette compétition par ${inCompetition.firstName} ${inCompetition.lastName}.`,
+        );
+        return false;
+      }
     }
     setAddError(null);
     setAdding(true);
     try {
+      if (externalId && linkWarning?.externalId !== externalId) {
+        const orgPlayers = await api.listOrganizationPlayers(competition.organizationId);
+        const match = orgPlayers.find((p) => p.externalId === externalId);
+        if (match) {
+          setLinkWarning({
+            externalId,
+            message: `L'ID externe « ${externalId} » correspond déjà à ${match.firstName} ${match.lastName} (niveau ${match.level}) dans l'organisation. Clique à nouveau sur « Ajouter » pour rattacher ce joueur existant : le nom, le sexe et le niveau saisis seront ignorés.`,
+          });
+          return false;
+        }
+      }
       await api.addPlayers(competition.slug, [
-        { ...newPlayer, firstName, lastName, isCaptain: false, team: null },
+        {
+          firstName,
+          lastName,
+          gender: newPlayer.gender,
+          level: newPlayer.level,
+          ...(externalId ? { externalId } : {}),
+          isCaptain: false,
+          team: null,
+        },
       ]);
-      setNewPlayer(emptyNewPlayer);
+      resetAddForm();
       onUpdated();
+      return true;
     } catch (err) {
       setAddError(err instanceof Error ? err.message : "Erreur lors de l'ajout du joueur");
+      return false;
     } finally {
       setAdding(false);
     }
@@ -200,7 +241,7 @@ export default function TabRoster({ players, competition, constraints, onUpdated
                 Ajouter un joueur
               </p>
               <button
-                onClick={() => { setShowAddForm(false); setNewPlayer(emptyNewPlayer); setAddError(null); }}
+                onClick={() => { setShowAddForm(false); resetAddForm(); }}
                 className="text-xs"
                 style={{ color: "var(--text-muted)" }}
               >
@@ -208,6 +249,17 @@ export default function TabRoster({ players, competition, constraints, onUpdated
               </button>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                placeholder="ID externe (optionnel)"
+                value={newPlayer.externalId}
+                onChange={(e) => {
+                  setNewPlayer((p) => ({ ...p, externalId: e.target.value }));
+                  setLinkWarning(null);
+                }}
+                className="rounded-lg border px-3 py-1.5 text-sm outline-none w-44"
+                style={inputStyle}
+              />
               <input
                 type="text"
                 placeholder="Prénom"
@@ -246,7 +298,7 @@ export default function TabRoster({ players, competition, constraints, onUpdated
                 <option value="F">Femme</option>
               </select>
               <button
-                onClick={async () => { await addPlayer(); setShowAddForm(false); }}
+                onClick={async () => { if (await addPlayer()) setShowAddForm(false); }}
                 disabled={adding}
                 className="rounded-lg px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50"
                 style={{ background: "var(--accent)" }}
@@ -257,6 +309,14 @@ export default function TabRoster({ players, competition, constraints, onUpdated
             {addError && (
               <p className="mt-2 text-sm" style={{ color: "var(--danger)" }}>
                 {addError}
+              </p>
+            )}
+            {linkWarning && !addError && (
+              <p
+                className="mt-2 text-sm rounded-lg px-3 py-2"
+                style={{ background: "var(--warn-tint)", color: "var(--warn)" }}
+              >
+                {linkWarning.message}
               </p>
             )}
           </div>
