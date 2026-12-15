@@ -81,8 +81,10 @@ export default function ConstraintLinks({
         if (p1.team === p2.team || Math.abs(r1.left - r2.left) < 4) {
           // Même carte / même colonne : arc qui sort par la droite.
           const x = Math.max(r1.right, r2.right) - origin.left + PAD;
-          const room = Math.max(12, origin.width + 12 - x);
-          const bulge = Math.min(60, room, 18 + Math.abs(y2 - y1) / 4);
+          // Le parent scrolle (overflow) : l'arc doit rester dans la grille,
+          // qui réserve une marge à droite (pr-12) quand les liens sont visibles.
+          const room = Math.max(12, origin.width - 4 - x);
+          const bulge = Math.min(44, room, 18 + Math.abs(y2 - y1) / 4);
           d = `M ${x} ${y1} C ${x + bulge} ${y1}, ${x + bulge} ${y2}, ${x} ${y2}`;
         } else {
           // Cartes différentes : on part du bord tourné vers l'autre carte.
